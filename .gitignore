@@ -1,0 +1,6 @@
+android/dist/
+*.keystore
+*.jks
+*.apk
+__pycache__/
+.DS_Store

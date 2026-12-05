@@ -1,0 +1,41 @@
+# Деплой веб-версии на свой сервер через cd: https://github.com/Dmitry-Fedotov-Dev/cd
+# Переменная репозитория CD_SERVER (Settings → Secrets and variables → Actions → Variables) = адрес cdd.
+# На сервере проект разрешён один раз: cdctl project add kotopad --repo <owner>/kotopad --type static ...
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+    paths: [index.html, fonts/**, .github/workflows/deploy.yml]
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [deploy, status, logs, rollback]
+        default: deploy
+
+permissions:
+  contents: read
+  id-token: write # OIDC-токен — единственный «секрет»
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Проверка синтаксиса игры
+        run: |
+          node -e "const s=require('fs').readFileSync('index.html','utf8');new Function(s.split('<script>')[1].split('</script>')[0]);"
+      # тип static: сервер раздаёт файлы Caddy как есть; в бандл идёт только сама игра
+      - uses: Dmitry-Fedotov-Dev/cd@v1
+        with:
+          server: ${{ vars.CD_SERVER }}
+          project: kotopad
+          paths: index.html fonts
+          action: ${{ inputs.action || 'deploy' }}
